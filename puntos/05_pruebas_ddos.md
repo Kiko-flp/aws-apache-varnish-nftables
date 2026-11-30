@@ -58,3 +58,14 @@ Mientras se ejecuta, en la instancia EC2 se puede observar:
 ### Resultado de la prueba
 
 ![Gráfica de rendimiento con Gnuplot](../img/grafica_ab.png)
+
+## 5.4 Monitorización (`check_web.sh`), logs `tiempos` y GoAccess (T5 y T6)
+
+- **`/usr/local/sbin/check_web.sh`** (programado en `/etc/cron.d/check-web` cada 5 minutos) comprueba el código HTTP y `time_total` de las URLs locales y HTTPS (`--resolve kikomola.ddns.net:443:127.0.0.1`):
+  ```text
+  [2026-11-30 13:27:09] OK    https://kikomola.ddns.net/ -> HTTP=200 time=0.005667s
+  [2026-11-30 13:27:09] OK    https://kikomola.ddns.net/legado/ -> HTTP=200 time=0.005707s
+  [2026-11-30 13:27:09] OK    http://127.0.0.1:6081/ -> HTTP=200 time=0.002116s
+  [2026-11-30 13:27:09] OK    http://127.0.0.1:8080/ -> HTTP=200 time=0.000474s
+  ```
+- **Logs con tiempos y GoAccess:** formato `tiempos` en Apache (`%D`) y Nginx (`$request_time`, `$upstream_response_time`), análisis con `awk`/`sort`/`uniq` e informe HTML generado con `goaccess` en `/var/www/stats/index.html` (accesible en `https://kikomola.ddns.net/stats/` con Basic auth).

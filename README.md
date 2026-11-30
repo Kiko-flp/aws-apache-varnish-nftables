@@ -10,6 +10,7 @@
 4. [Firewall con nftables: GeoIP y anti-DDoS temporal](puntos/04_nftables_geoip.md)
 5. [Pruebas de carga, DDoS y gráficas con Gnuplot](puntos/05_pruebas_ddos.md)
 6. [Automatización y restauración (scripts)](puntos/06_automatizacion.md)
+7. [Guía de pruebas y comprobación del funcionamiento](puntos/07_funcionamiento.md)
 
 ### Gráfica de rendimiento
 

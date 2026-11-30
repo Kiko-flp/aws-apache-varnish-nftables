@@ -49,6 +49,34 @@ Para evitar que un atacante se salte Nginx y Varnish atacando directamente a Apa
    sudo systemctl restart apache2
    ```
 
+## 2.3 Módulos, sitios virtuales, mapeos de URL y control de acceso (T2 y T3)
+
+Para cubrir los requisitos del RA3 en esta misma VM, `setup-securizacion.sh` habilita los módulos `remoteip`, `headers`, `setenvif`, `rewrite`, `userdir`, `status`, `auth_digest` y `authz_groupfile`, desactiva `autoindex` y configura:
+
+- **Sitios virtuales en Apache (`apache2ctl -S`):**
+  - `127.0.0.1:8080`: `kikomola.ddns.net` (principal), `web1.asir.lan` y `web2.asir.lan` (por nombre, con `Options -Indexes` y logs propios).
+  - `127.0.0.1:8082`: `interno.asir.lan` (panel interno por puerto restringido a `127.0.0.1` y `192.168.10.0/24`).
+- **Mapeos y cabeceras:** `Alias /docs /srv/documentacion`, redirección `301` de `/viejo` a `/nuevo.html`, reescritura interna `^/articulo/([0-9]+)$` a `/articulo.html?id=$1` y `/server-status` restringido a LAN.
+- **Control de acceso en `web1.asir.lan`:** `/privado` (Basic con bcrypt), `/digest` (Digest), `/lan` (IP), `/mixto` (`<RequireAll>` IP + usuario), `/grupo` (`AuthGroupFile` para `profes`) y `/proyectos` protegido mediante `.htaccess` (`AllowOverride AuthConfig`).
+
+### Evidencia verificada en la VM
+```text
+Server version: Apache/2.4.71 (Debian)
+Server MPM:     event
+127.0.0.1:8082         interno.asir.lan (/etc/apache2/sites-enabled/interno-8082.conf:1)
+127.0.0.1:8080         is a NameVirtualHost
+         default server kikomola.ddns.net (/etc/apache2/sites-enabled/000-default.conf:1)
+         port 8080 namevhost kikomola.ddns.net (/etc/apache2/sites-enabled/000-default.conf:1)
+         port 8080 namevhost web1.asir.lan (/etc/apache2/sites-enabled/web1.conf:1)
+         port 8080 namevhost web2.asir.lan (/etc/apache2/sites-enabled/web2.conf:1)
+Apache web1 /privado sin auth:    401
+Apache web1 /privado con ana:     200
+Apache web1 /digest con luis:     200
+Apache web1 /grupo con ana:       200
+Apache web1 /grupo con luis:      401
+Apache web1 /proyectos (.htaccess):200
+```
+
 ## 2.2 Instalar y configurar Varnish en `127.0.0.1:6081`
 
 1. **Instalar Varnish:**

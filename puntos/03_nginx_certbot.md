@@ -74,3 +74,24 @@ Dar permisos de ejecución:
 ```bash
 sudo chmod +x /etc/letsencrypt/renewal-hooks/pre/01-open-port80.sh /etc/letsencrypt/renewal-hooks/post/01-close-port80.sh
 ```
+
+## 3.4 Endurecimiento TLS, mapeos, proxy `/legado/` y GoAccess (T2, T4, T5 y T6)
+
+Sobre el certificado ya emitido por Certbot (sin volver a solicitarlo ni modificar `nftables`), Nginx (`nginx/1.26.3`) aplica:
+- **`default_server` con `return 444` (`:80`) y `ssl_reject_handshake on` (`:443`)** para rechazar peticiones sin `Host` válido.
+- **Política TLS y cabeceras:** `TLSv1.2`/`TLSv1.3`, `ssl_session_tickets off`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` y `Referrer-Policy`.
+- **Rutas y seguridad:** `/docs/`, `/viejo` (`301` → `/nuevo.html`), `/loc-test/` (selección de `location`), `/admin/` (`satisfy all` con IP + `auth_basic`), `/legado/` (`proxy_pass` directo a Apache `127.0.0.1:8080`), `/stub_status` (restringido a LAN/localhost), `/stats/` (informe **GoAccess** protegido con Basic) y `limit_req` anti-escaneo para `/.env` y `/wp-login.php`.
+
+### Evidencia verificada en la VM
+```text
+HTTP/2 200
+server: nginx
+strict-transport-security: max-age=31536000; includeSubDomains
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+referrer-policy: strict-origin-when-cross-origin
+
+TLS 1.1: error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available
+TLS 1.3: New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384 | Verify return code: 0 (ok)
+Nginx /admin/ sin auth: 401 | con ana: 200
+```
