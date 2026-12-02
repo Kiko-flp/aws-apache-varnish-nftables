@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visor Markdown — kikomola.ddns.net</title>
+  <style>
+    :root {
+      --bg-1: #090d1f;
+      --bg-2: #121738;
+      --cyan: #00f5d4;
+      --amber: #ffb703;
+      --pink: #ff3cac;
+      --text: #f4f7ff;
+      --muted: #c2cce6;
+      --glass: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255, 60, 172, 0.22), transparent 40%),
+        radial-gradient(circle at 85% 15%, rgba(0, 245, 212, 0.18), transparent 38%),
+        linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 100%);
+      line-height: 1.65;
+      padding: 2rem 1.25rem;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem; }
+    .btn {
+      text-decoration: none;
+      color: var(--cyan);
+      font-weight: 600;
+      padding: 0.45rem 0.9rem;
+      border-radius: 10px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .doc {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 2rem;
+      backdrop-filter: blur(10px);
+    }
+    h1 { font-size: 1.9rem; margin: 0.5rem 0 1rem; color: #fff; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+    h2 { font-size: 1.35rem; margin: 1.5rem 0 0.6rem; color: var(--cyan); }
+    h3 { font-size: 1.1rem; margin: 1.15rem 0 0.45rem; color: #ff7eb3; }
+    p { margin-bottom: 0.85rem; color: var(--muted); }
+    ul, ol { margin: 0.5rem 0 1rem 1.4rem; color: var(--muted); }
+    li { margin-bottom: 0.3rem; }
+    a { color: var(--cyan); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: rgba(0, 0, 0, 0.38);
+      padding: 0.12rem 0.38rem;
+      border-radius: 6px;
+      color: var(--amber);
+      font-size: 0.9em;
+    }
+    pre {
+      background: rgba(0, 0, 0, 0.52);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0.75rem 0 1.1rem;
+    }
+    pre code { background: none; padding: 0; color: #e6edf3; font-size: 0.88rem; }
+    blockquote {
+      border-left: 4px solid var(--pink);
+      padding: 0.6rem 1rem;
+      margin: 0.8rem 0;
+      background: rgba(255, 60, 172, 0.10);
+      border-radius: 0 10px 10px 0;
+    }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+    th { color: #fff; background: rgba(255, 255, 255, 0.05); }
+    td { color: var(--muted); }
+    img { max-width: 100%; border-radius: 12px; margin: 1rem 0; border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a class="btn" href="/docs/">&larr; Volver a /docs/</a>
+      <a class="btn" id="rawLink" href="#">Ver .md sin formato</a>
+    </div>
+    <article class="doc" id="content">Cargando documento...</article>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const file = params.get('f') || 'README.md';
+    const safeFile = file.replace(/\.\./g, '');
+    document.getElementById('rawLink').href = '/docs/' + safeFile;
+
+    function esc(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function inlineMd(s) {
+      s = esc(s);
+      s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
+        const cleanSrc = src.replace(/^\.\.\//, '/docs/');
+        return `<img alt="${alt}" src="${cleanSrc.startsWith('/') ? cleanSrc : '/docs/' + cleanSrc}">`;
+      });
+      s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, href) => {
+        if (href.endsWith('.md')) {
+          const target = href.startsWith('puntos/') ? href : 'puntos/' + href.replace(/^\.\.\//, '');
+          return `<a href="/docs/ver.html?f=${encodeURIComponent(target)}">${text}</a>`;
+        }
+        return `<a href="${href}">${text}</a>`;
+      });
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      return s;
+    }
+
+    function renderMd(md) {
+      const lines = md.replace(/\r\n/g, '\n').split('\n');
+      let html = '', inCode = false, codeBuf = [], inUl = false, inTable = false, tableHead = false;
+
+      const closeLists = () => {
+        if (inUl) { html += '</ul>'; inUl = false; }
+        if (inTable) { html += '</tbody></table>'; inTable = false; tableHead = false; }
+      };
+
+      for (const line of lines) {
+        if (line.trim().startsWith('```')) {
+          closeLists();
+          if (inCode) {
+            html += `<pre><code>${esc(codeBuf.join('\n'))}</code></pre>`;
+            inCode = false; codeBuf = [];
+          } else {
+            inCode = true;
+          }
+          continue;
+        }
+        if (inCode) { codeBuf.push(line); continue; }
+
+        if (/^\|.*\|$/.test(line.trim())) {
+          if (inUl) { html += '</ul>'; inUl = false; }
+          const cells = line.trim().slice(1, -1).split('|').map(c => c.trim());
+          if (cells.every(c => /^[-:\s]+$/.test(c))) { tableHead = true; continue; }
+          if (!inTable) {
+            html += '<table><thead><tr>' + cells.map(c => `<th>${inlineMd(c)}</th>`).join('') + '</tr></thead><tbody>';
+            inTable = true;
+          } else {
+            html += '<tr>' + cells.map(c => `<td>${inlineMd(c)}</td>`).join('') + '</tr>';
+          }
+          continue;
+        } else if (inTable) {
+          html += '</tbody></table>'; inTable = false; tableHead = false;
+        }
+
+        if (/^###\s+/.test(line)) { closeLists(); html += `<h3>${inlineMd(line.replace(/^###\s+/, ''))}</h3>`; }
+        else if (/^##\s+/.test(line)) { closeLists(); html += `<h2>${inlineMd(line.replace(/^##\s+/, ''))}</h2>`; }
+        else if (/^#\s+/.test(line)) { closeLists(); html += `<h1>${inlineMd(line.replace(/^#\s+/, ''))}</h1>`; }
+        else if (/^>\s?/.test(line)) { closeLists(); html += `<blockquote>${inlineMd(line.replace(/^>\s?/, ''))}</blockquote>`; }
+        else if (/^\s*[-*]\s+/.test(line)) {
+          if (!inUl) { html += '<ul>'; inUl = true; }
+          html += `<li>${inlineMd(line.replace(/^\s*[-*]\s+/, ''))}</li>`;
+        } else if (/^\s*\d+\.\s+/.test(line)) {
+          if (!inUl) { html += '<ul>'; inUl = true; }
+          html += `<li>${inlineMd(line.replace(/^\s*\d+\.\s+/, ''))}</li>`;
+        } else if (line.trim() === '' || line.trim() === '---') {
+          closeLists();
+        } else {
+          closeLists();
+          html += `<p>${inlineMd(line)}</p>`;
+        }
+      }
+      closeLists();
+      return html;
+    }
+
+    fetch('/docs/' + safeFile)
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(txt => { document.getElementById('content').innerHTML = renderMd(txt); })
+      .catch(err => { document.getElementById('content').innerHTML = `<p>No se pudo cargar <code>${esc(safeFile)}</code> (${err.message}).</p>`; });
+  </script>
+</body>
+</html>

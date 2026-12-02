@@ -68,7 +68,7 @@ openssl s_client -connect kikomola.ddns.net:443 -servername kikomola.ddns.net -t
 ### 5. Informe GoAccess en el navegador
 Abre en tu navegador:
 - `https://kikomola.ddns.net/stats/`
-- **Usuario:** `ana` | **Contraseña:** `password123`
+- **Usuario:** `kiko` | **Contraseña:** `kikomola`
 
 *(Nota: la ruta `/admin/` de Nginx está restringida por IP a `127.0.0.1` y `192.168.10.0/24`, por lo que desde Internet devolverá `403 Forbidden` y se prueba desde dentro de la VM).*
 

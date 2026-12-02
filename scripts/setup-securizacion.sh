@@ -99,7 +99,11 @@ a2enconf -q server-status-lan
 mkdir -p /srv/documentacion /var/www/web1 /var/www/web2 /var/www/interno /var/www/neutro /var/www/stats /var/www/admin
 mkdir -p /var/www/web1/{privado,digest,lan,mixto,grupo,proyectos}
 
-echo "Documentacion tecnica de prueba (/docs)" > /srv/documentacion/index.html
+if [[ -d "${SCRIPT_DIR}/../docs" ]]; then
+    cp -a "${SCRIPT_DIR}/../docs/." /srv/documentacion/
+else
+    echo "Documentacion tecnica de prueba (/docs)" > /srv/documentacion/index.html
+fi
 echo "Admin OK" > /var/www/admin/index.html
 echo "<h1>Sitio principal (${DOMAIN})</h1>" > /var/www/html/nuevo.html
 echo "<h1>Articulo solicitado</h1><p>Ruta interna cargada correctamente.</p>" > /var/www/html/articulo.html
@@ -114,22 +118,24 @@ echo "Zona Mixta (IP + Usuario)" > /var/www/web1/mixto/index.html
 echo "Zona Grupo profes" > /var/www/web1/grupo/index.html
 echo "Zona Proyectos (.htaccess)" > /var/www/web1/proyectos/index.html
 
-# Credenciales T3 (usuarios: ana / luis, contraseña: password123)
-htpasswd -bcB /etc/apache2/.htpasswd ana "password123"
+# Credenciales T3 (usuario principal: kiko / kikomola + ana/luis para pruebas de grupos)
+htpasswd -bcB /etc/apache2/.htpasswd kiko "kikomola"
+htpasswd -bB /etc/apache2/.htpasswd ana "password123"
 htpasswd -bB /etc/apache2/.htpasswd luis "password123"
 cp /etc/apache2/.htpasswd /etc/nginx/.htpasswd
 chown root:www-data /etc/apache2/.htpasswd /etc/nginx/.htpasswd
 chmod 640 /etc/apache2/.htpasswd /etc/nginx/.htpasswd
 
 # Digest (htdigest no tiene flag no-interactivo simple; usamos expect-less printf/md5)
-printf 'ana:ZonaDigest:%s\n' "$(printf 'ana:ZonaDigest:password123' | md5sum | awk '{print $1}')" > /etc/apache2/.htdigest
+printf 'kiko:ZonaDigest:%s\n' "$(printf 'kiko:ZonaDigest:kikomola' | md5sum | awk '{print $1}')" > /etc/apache2/.htdigest
+printf 'ana:ZonaDigest:%s\n' "$(printf 'ana:ZonaDigest:password123' | md5sum | awk '{print $1}')" >> /etc/apache2/.htdigest
 printf 'luis:ZonaDigest:%s\n' "$(printf 'luis:ZonaDigest:password123' | md5sum | awk '{print $1}')" >> /etc/apache2/.htdigest
 chown root:www-data /etc/apache2/.htdigest
 chmod 640 /etc/apache2/.htdigest
 
 # Grupos (AuthGroupFile)
 cat <<'EOF' > /etc/apache2/.htgroup
-profes: ana
+profes: kiko ana
 alumnos: luis
 EOF
 chown root:www-data /etc/apache2/.htgroup

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guía de Seguridad y Operación — kikomola.ddns.net</title>
+  <style>
+    :root {
+      --bg-1: #090d1f;
+      --bg-2: #121738;
+      --cyan: #00f5d4;
+      --amber: #ffb703;
+      --text: #f4f7ff;
+      --muted: #b7c2e0;
+      --glass: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 25%, rgba(0, 245, 212, 0.20), transparent 40%),
+        radial-gradient(circle at 80% 75%, rgba(255, 60, 172, 0.22), transparent 42%),
+        linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 100%);
+      line-height: 1.65;
+      padding: 2.5rem 1.25rem;
+    }
+    .container { max-width: 980px; margin: 0 auto; }
+    .back {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      text-decoration: none;
+      color: var(--cyan);
+      font-weight: 600;
+      padding: 0.45rem 0.9rem;
+      border-radius: 10px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+    }
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.6rem;
+      margin-bottom: 1.25rem;
+      backdrop-filter: blur(10px);
+    }
+    h1 {
+      font-size: clamp(1.7rem, 3.5vw, 2.4rem);
+      margin-bottom: 0.6rem;
+      background: linear-gradient(90deg, #fff, var(--cyan), #ff7eb3);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    h2 { color: var(--cyan); font-size: 1.15rem; margin-bottom: 0.65rem; }
+    p, li { color: var(--muted); }
+    ul { padding-left: 1.25rem; }
+    li { margin-bottom: 0.4rem; }
+    pre {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      overflow-x: auto;
+      color: #e6edf3;
+      font-size: 0.9rem;
+      margin-top: 0.6rem;
+    }
+    code { color: var(--amber); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back" href="/docs/">&larr; Volver a /docs/</a>
+
+    <div class="card">
+      <h1>Guía de Seguridad y Operación</h1>
+      <p>Resumen de medidas aplicadas y comandos habituales de mantenimiento en la instancia EC2.</p>
+    </div>
+
+    <div class="card">
+      <h2>1. Endurecimiento TLS y cabeceras</h2>
+      <ul>
+        <li>Protocolos permitidos: <code>TLSv1.2</code> y <code>TLSv1.3</code> (TLS 1.0/1.1 deshabilitados).</li>
+        <li>Tickets de sesión desactivados (<code>ssl_session_tickets off</code>).</li>
+        <li>Cabeceras activas: <code>Strict-Transport-Security</code>, <code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: SAMEORIGIN</code> y <code>Referrer-Policy</code>.</li>
+        <li>Ocultación de versiones: <code>server_tokens off</code> (Nginx), <code>ServerTokens Prod</code> / <code>ServerSignature Off</code> (Apache) y limpieza de cabeceras en Varnish.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>2. Tareas automáticas (Cron)</h2>
+      <ul>
+        <li><code>/etc/cron.d/check-web</code>: ejecuta <code>check_web.sh</code> cada 5 minutos y guarda el estado en <code>/var/log/check_web.log</code>.</li>
+        <li><code>/etc/cron.d/goaccess-stats</code>: regenera el informe de GoAccess cada 15 minutos en <code>/var/www/stats/index.html</code>.</li>
+        <li><code>/etc/cron.d/geo-nft</code>: actualiza los rangos CIDR de España y Perú cada lunes a las 04:00 AM.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>3. Comandos rápidos de comprobación</h2>
+      <pre>sudo ss -tulpn | grep -E ':80|:443|:6081|:8080'
+sudo nft list set inet filter banned_ips_v4
+sudo /usr/local/sbin/check_web.sh
+sudo systemctl status nginx varnish apache2 --no-pager</pre>
+    </div>
+  </div>
+</body>
+</html>
