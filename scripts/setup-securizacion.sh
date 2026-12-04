@@ -13,6 +13,13 @@ set -euo pipefail
 # --- VARIABLES CONFIGURABLES ---
 DOMAIN="kikomola.ddns.net"
 CERTBOT_EMAIL=""
+# Backends para balanceo de carga Nginx (pueden ser IPs de distintas redes/subredes)
+BACKEND_RED_1="127.0.0.1:6081"   # Red 1: Varnish -> Apache (:8080)
+BACKEND_RED_2="127.0.0.1:8083"   # Red 2: Apache secundario (:8083)
+# Bloqueo temporal de 2 minutos por exceso de accesos (10 peticiones en 10s)
+ACCESS_MAX_RETRY=10
+ACCESS_FINDTIME=10
+ACCESS_BANTIME="2m"
 BACKUP_DIR="/root/backup-sec-$(date +%F_%H%M%S)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -31,14 +38,14 @@ cp -a /etc/nginx "$BACKUP_DIR/nginx" 2>/dev/null || true
 echo "=== [2/7] Instalando paquetes necesarios ==="
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq varnish nginx certbot python3-certbot-nginx apache2-utils goaccess testssl.sh gnuplot curl
+apt-get install -y -qq varnish nginx certbot python3-certbot-nginx apache2-utils fail2ban goaccess testssl.sh gnuplot curl
 
 # ==============================================================================
 # 1. APACHE: 127.0.0.1:8080, ENDURECIMIENTO, MÓDULOS, VHOSTS, AUTH Y LOGS
 # ==============================================================================
 echo "=== [3/7] Configurando Apache2 (puertos, módulos, vhosts, auth, logs) ==="
 
-# Puertos: 127.0.0.1:8080 (principal) y 127.0.0.1:8082 (panel interno por puerto)
+# Puertos: 127.0.0.1:8080 (Red 1) y 127.0.0.1:8082 (panel interno); 127.0.0.1:8083 lo usa Nginx réplica
 cat <<'EOF' > /etc/apache2/ports.conf
 Listen 127.0.0.1:8080
 Listen 127.0.0.1:8082
@@ -96,11 +103,19 @@ EOF
 a2enconf -q server-status-lan
 
 # Directorios de contenido y mapeos (T2 y T3)
-mkdir -p /srv/documentacion /var/www/web1 /var/www/web2 /var/www/interno /var/www/neutro /var/www/stats /var/www/admin
+mkdir -p /srv/documentacion /var/www/web1 /var/www/web2 /var/www/interno /var/www/neutro /var/www/stats /var/www/admin /var/www/nginx-replica
 mkdir -p /var/www/web1/{privado,digest,lan,mixto,grupo,proyectos}
 
-if [[ -d "${SCRIPT_DIR}/../docs" ]]; then
-    cp -a "${SCRIPT_DIR}/../docs/." /srv/documentacion/
+if [[ -f "${SCRIPT_DIR}/../web/apache/index.html" ]]; then
+    cp -a "${SCRIPT_DIR}/../web/apache/index.html" /var/www/html/index.html
+fi
+
+if [[ -d "${SCRIPT_DIR}/../web/nginx-replica" ]]; then
+    cp -a "${SCRIPT_DIR}/../web/nginx-replica/." /var/www/nginx-replica/
+fi
+
+if [[ -d "${SCRIPT_DIR}/../web/docs" ]]; then
+    cp -a "${SCRIPT_DIR}/../web/docs/." /srv/documentacion/
 else
     echo "Documentacion tecnica de prueba (/docs)" > /srv/documentacion/index.html
 fi
@@ -267,6 +282,8 @@ cat <<'EOF' > /etc/apache2/sites-available/interno-8082.conf
 </VirtualHost>
 EOF
 
+a2dissite -q nodo2-8083.conf 2>/dev/null || true
+rm -f /etc/apache2/sites-available/nodo2-8083.conf
 a2ensite -q 000-default.conf web1.conf web2.conf interno-8082.conf
 
 apache2ctl configtest
@@ -326,13 +343,18 @@ echo "=== [5/7] Configurando Nginx (respetando Certbot existente) ==="
 
 rm -f /etc/nginx/sites-enabled/default
 
-# Formato de log 'tiempos' + zona limit_req anti-escaneo (T6)
-cat <<'EOF' > /etc/nginx/conf.d/tiempos-y-ratelimit.conf
-log_format tiempos '$remote_addr - $remote_user [$time_local] "$request" '
-                   '$status $body_bytes_sent "$http_referer" "$http_user_agent" '
-                   'rt=$request_time urt="$upstream_response_time"';
+# Formato de log 'tiempos', upstream de balanceo entre redes y zona limit_req (T5 y T6)
+cat <<EOF > /etc/nginx/conf.d/tiempos-y-ratelimit.conf
+log_format tiempos '\$remote_addr - \$remote_user [\$time_local] "\$request" '
+                   '\$status \$body_bytes_sent "\$http_referer" "\$http_user_agent" '
+                   'rt=\$request_time urt="\$upstream_response_time" upstream="\$upstream_addr"';
 
-limit_req_zone $binary_remote_addr zone=antiescaneo:10m rate=1r/s;
+upstream balanceo_redes {
+    server ${BACKEND_RED_1} max_fails=2 fail_timeout=10s;
+    server ${BACKEND_RED_2} max_fails=2 fail_timeout=10s;
+}
+
+limit_req_zone \$binary_remote_addr zone=antiescaneo:10m rate=1r/s;
 EOF
 
 # default_server en :80 y :443 devolviendo 444 para peticiones sin Host conocido (T2.6)
@@ -352,6 +374,25 @@ server {
 }
 EOF
 ln -sf /etc/nginx/sites-available/00-default-444 /etc/nginx/sites-enabled/00-default-444
+
+# Backend 2 en Nginx (127.0.0.1:8083) sirviendo la réplica con otros colores
+cat <<'EOF' > /etc/nginx/sites-available/01-backend-nginx-8083
+server {
+    listen 127.0.0.1:8083;
+    server_name _;
+    server_tokens off;
+
+    root /var/www/nginx-replica;
+    index index.html;
+
+    add_header X-Backend-Red "red-2-nginx-8083" always;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+EOF
+ln -sf /etc/nginx/sites-available/01-backend-nginx-8083 /etc/nginx/sites-enabled/01-backend-nginx-8083
 
 CERT_PATH="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
 KEY_PATH="/etc/letsencrypt/live/${DOMAIN}/privkey.pem"
@@ -383,11 +424,12 @@ server {
     ssl_certificate ${CERT_PATH};
     ssl_certificate_key ${KEY_PATH};
 $(echo -e "$SSL_OPTS")
-    # Política TLS endurecida y cabeceras de seguridad (T2.10 y T4.7)
+    # Política TLS endurecida, cabeceras de seguridad y trazabilidad del nodo balanceado
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Upstream-Addr \$upstream_addr always;
 
     # Anti-escaneo para rutas típicas de bots (T6.5)
     location ~* ^/(\.env|wp-login\.php|xmlrpc\.php) {
@@ -453,9 +495,10 @@ $(echo -e "$SSL_OPTS")
         deny all;
     }
 
-    # Tráfico principal hacia Varnish
+    # Tráfico principal balanceado entre redes/backends (round-robin + failover)
     location / {
-        proxy_pass http://127.0.0.1:6081;
+        proxy_pass http://balanceo_redes;
+        proxy_next_upstream error timeout http_502 http_503 http_504;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
@@ -520,10 +563,45 @@ cat <<'EOF' > /etc/cron.d/goaccess-stats
 EOF
 
 # ==============================================================================
+# 4B. FAIL2BAN: BLOQUEO TEMPORAL DE 2 MINUTOS TRAS 10 ACCESOS SEGUIDOS A LA WEB
+# ==============================================================================
+echo "=== [6B/7] Configurando fail2ban (10 accesos en ${ACCESS_FINDTIME}s -> ban ${ACCESS_BANTIME}) ==="
+
+cat <<'EOF' > /etc/fail2ban/filter.d/nginx-excess-web.conf
+[Definition]
+failregex = ^<HOST> - \S+ \[[^\]]+\] "(?:GET|POST|HEAD|PUT|DELETE|OPTIONS) 
+ignoreregex =
+EOF
+
+cat <<'EOF' > /etc/fail2ban/action.d/nftables-banned-set.conf
+[Definition]
+actionstart =
+actionstop =
+actioncheck = nft list set inet filter banned_ips_v4 >/dev/null 2>&1
+actionban = nft add element inet filter banned_ips_v4 { <ip> }
+actionunban = nft delete element inet filter banned_ips_v4 { <ip> } 2>/dev/null || true
+EOF
+
+cat <<EOF > /etc/fail2ban/jail.d/nginx-excess-web.local
+[nginx-excess-web]
+enabled  = true
+filter   = nginx-excess-web
+logpath  = /var/log/nginx/access_tiempos.log
+maxretry = ${ACCESS_MAX_RETRY}
+findtime = ${ACCESS_FINDTIME}
+bantime  = ${ACCESS_BANTIME}
+ignoreip = 127.0.0.1/8 ::1
+action   = nftables-banned-set
+EOF
+
+systemctl enable --now fail2ban
+systemctl restart fail2ban
+
+# ==============================================================================
 # 5. VERIFICACIÓN FINAL (SIN TOCAR NFTABLES)
 # ==============================================================================
 echo "=== [7/7] Verificación rápida ==="
-ss -tulpn | grep -E ':80|:443|:6081|:8080|:8082' || true
+ss -tulpn | grep -E ':80|:443|:6081|:8080|:8082|:8083' || true
 echo ""
 curl -sI --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/" | head -n 12 || true
 echo ""

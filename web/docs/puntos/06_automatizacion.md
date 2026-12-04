@@ -6,11 +6,11 @@ Todo el despliegue y su reversión están automatizados en la carpeta [`scripts/
 
 El script [`scripts/setup-securizacion.sh`](../scripts/setup-securizacion.sh) realiza de forma desatendida y con una sola ejecución (sin modificar `nftables` y respetando el certificado Certbot existente):
 1. Copia de seguridad de `/etc/apache2`, `/etc/varnish` y `/etc/nginx` en `/root/backup-sec-YYYY-MM-DD_HHMMSS`.
-2. Instalación de `varnish`, `nginx`, `certbot`, `python3-certbot-nginx`, `apache2-utils`, `goaccess`, `testssl.sh`, `gnuplot` y `curl`.
-3. Configuración de Apache en `127.0.0.1:8080` y `127.0.0.1:8082`, módulos (`remoteip`, `headers`, `rewrite`, `userdir`, `status`, `auth_digest`, `authz_groupfile`), vhosts (`kikomola.ddns.net`, `web1.asir.lan`, `web2.asir.lan`, `interno.asir.lan`), autenticación Basic/Digest/IP/grupo/`.htaccess`, `server-status` y formato de log `tiempos`.
+2. Instalación de `varnish`, `nginx`, `certbot`, `python3-certbot-nginx`, `apache2-utils`, `fail2ban`, `goaccess`, `testssl.sh`, `gnuplot` y `curl`.
+3. Configuración de Apache en `127.0.0.1:8080` (Red 1), `127.0.0.1:8082` (panel interno) y `127.0.0.1:8083` (Red 2 para balanceo), módulos (`remoteip`, `headers`, `rewrite`, `userdir`, `status`, `auth_digest`, `authz_groupfile`), vhosts (`kikomola.ddns.net`, `web1.asir.lan`, `web2.asir.lan`, `interno.asir.lan`), autenticación Basic/Digest/IP/grupo/`.htaccess`, `server-status` y formato de log `tiempos`.
 4. Configuración de Varnish en `127.0.0.1:6081` con `default.vcl`.
-5. Configuración de Nginx con TLS endurecido (respetando el certificado Certbot existente), `default_server` (`444`), mapeos (`/docs/`, `/viejo`, `/loc-test/`), `/admin/`, `/legado/`, `/stub_status`, `/stats/` (GoAccess) y `limit_req` anti-escaneo.
-6. Instalación de [`scripts/check_web.sh`](../scripts/check_web.sh) en `/usr/local/sbin/check_web.sh`, tareas `cron` (`check-web` cada 5 min y `goaccess-stats` cada 15 min) e informe inicial de GoAccess.
+5. Configuración de Nginx con TLS endurecido (respetando el certificado Certbot existente), `upstream balanceo_redes` (round-robin entre `BACKEND_RED_1` y `BACKEND_RED_2`), `default_server` (`444`), mapeos (`/docs/`, `/viejo`, `/loc-test/`), `/admin/`, `/legado/`, `/stub_status`, `/stats/` (GoAccess) y `limit_req` anti-escaneo.
+6. Instalación de [`scripts/check_web.sh`](../scripts/check_web.sh) en `/usr/local/sbin/check_web.sh`, tareas `cron` (`check-web` cada 5 min y `goaccess-stats` cada 15 min), informe inicial de GoAccess y regla `fail2ban` (`nginx-excess-web`, 10 accesos en 10s → baneo `2m` en `nftables`).
 
 Ejecución:
 ```bash

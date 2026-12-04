@@ -92,3 +92,16 @@ sudo nft list set inet filter banned_ips_v4
 # Desbloquear todas las IPs baneadas al instante
 sudo nft flush set inet filter banned_ips_v4
 ```
+
+## 4.4 Bloqueo temporal de 2 minutos por exceso de accesos web (`fail2ban` + `nftables`)
+
+Como HTTP/2 reutiliza una misma conexión TCP (*keep-alive*), un usuario que recargue la web muchas veces seguidas no genera nuevas conexiones TCP (`ct state new`). Para bloquear también **10 accesos seguidos en poco tiempo (`10s`)**, `fail2ban` monitoriza `/var/log/nginx/access_tiempos.log` con la jaula `nginx-excess-web`:
+
+- **Filtro (`/etc/fail2ban/filter.d/nginx-excess-web.conf`):** detecta cada petición HTTP/HTTPS en Nginx.
+- **Acción (`/etc/fail2ban/action.d/nftables-banned-set.conf`):** añade la IP infractora directamente al set `banned_ips_v4` de `nftables` (que tiene `timeout 2m` y bloquea los puertos `80` y `443` manteniendo libre SSH `22`).
+- **Parámetros:** `maxretry = 10`, `findtime = 10`, `bantime = 2m`.
+
+Comprobación del estado de la jaula:
+```bash
+sudo fail2ban-client status nginx-excess-web
+```

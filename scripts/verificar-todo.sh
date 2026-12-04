@@ -14,7 +14,17 @@ echo "=========================================================="
 apache2ctl -V | grep -E "Server version|Server MPM"
 nginx -V 2>&1 | head -n 2
 apache2ctl -M | grep -E "remoteip|headers|rewrite|userdir|status|auth_digest|authz_groupfile|autoindex" || true
-ss -tulpn | grep -E ':80|:443|:6081|:8080|:8082'
+ss -tulpn | grep -E ':80|:443|:6081|:8080|:8082|:8083'
+
+echo ""
+echo "=========================================================="
+echo " 1B. BALANCEO DE CARGA NGINX Y FAIL2BAN (10 ACCESOS / 2M)"
+echo "=========================================================="
+for i in 1 2 3 4; do
+    UP=$(curl -skI --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/" | grep -i '^x-upstream-addr:' | tr -d '\r')
+    echo "Petición $i -> $UP"
+done
+fail2ban-client status nginx-excess-web || true
 
 echo ""
 echo "=========================================================="

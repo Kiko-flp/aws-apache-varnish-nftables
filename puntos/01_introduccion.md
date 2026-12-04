@@ -5,9 +5,9 @@
 El objetivo de esta práctica es securizar un servidor web **Apache2** desplegado en una instancia **AWS EC2** (Debian/Ubuntu) bajo el dominio `kikomola.ddns.net`, añadiendo varias capas de defensa en profundidad:
 
 - **Ocultación y caché:** situar **Varnish** delante de Apache para responder peticiones repetidas desde memoria RAM y eliminar cabeceras que revelan versiones del servidor.
-- **Cifrado TLS (HTTPS):** terminar las conexiones seguras en el puerto `443` mediante **Nginx** y certificados de **Let's Encrypt (Certbot)** con renovación automática.
+- **Cifrado TLS (HTTPS) y balanceo:** terminar las conexiones seguras en el puerto `443` mediante **Nginx** con certificados de **Let's Encrypt (Certbot)** y balancear la carga entre redes/backends (`upstream balanceo_redes`: Varnish `:6081` y Apache secundario `:8083`).
 - **Filtrado geográfico:** restringir el acceso web (`80` y `443`) mediante **nftables** exclusivamente a direcciones IP de **España (`es`)** y **Perú (`pe`)**.
-- **Mitigación anti-DDoS:** limitar la tasa de conexiones nuevas por IP y aplicar un baneo temporal automático (`2m`) para evitar saturación sin perder nunca el acceso SSH (`22`).
+- **Mitigación anti-DDoS y exceso de accesos:** limitar la tasa de conexiones nuevas en `nftables` y aplicar mediante **Fail2ban** un baneo temporal automático de **2 minutos** tras **10 accesos seguidos** a la web en `10s`, sin perder nunca el acceso SSH (`22`).
 
 ## 1.2 Flujo de red y puertos
 
@@ -43,3 +43,9 @@ Apache2 (127.0.0.1:8080 - mod_remoteip + ServerTokens Prod)
    - **SSH (`22`):** origen configurado en **My IP** (solo tu IP pública) para evitar accesos no autorizados y no depender del filtro GeoIP.
    - **HTTP (`80`) y HTTPS (`443`):** origen `0.0.0.0/0` (el filtrado por país y tasa se realiza dentro de la máquina con `nftables`).
 2. **DNS dinámico:** el dominio `kikomola.ddns.net` debe apuntar a la IP pública de la instancia EC2 antes de solicitar el certificado con Certbot.
+
+## 1.4 Prerrequisitos del repositorio
+
+- **Sistema:** Debian 13 (Trixie) / Ubuntu LTS con privilegios `sudo`.
+- **Paquetes:** `apache2`, `nginx`, `varnish`, `nftables`, `certbot`, `python3-certbot-nginx`, `apache2-utils`, `fail2ban`, `goaccess`, `testssl.sh`, `gnuplot`, `curl`.
+- **Puertos:** `80` y `443` libres para Nginx; `6081` para Varnish; `8080`, `8082` y `8083` para Apache.

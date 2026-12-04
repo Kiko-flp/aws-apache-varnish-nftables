@@ -1,0 +1,102 @@
+server {
+    listen 80;
+    listen [::]:80;
+    server_name kikomola.ddns.net;
+    server_tokens off;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name kikomola.ddns.net;
+
+    server_tokens off;
+    access_log /var/log/nginx/access_tiempos.log tiempos;
+
+    ssl_certificate /etc/letsencrypt/live/kikomola.ddns.net/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/kikomola.ddns.net/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+    # Política TLS endurecida, cabeceras de seguridad y trazabilidad del nodo balanceado
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Upstream-Addr $upstream_addr always;
+
+    # Anti-escaneo para rutas típicas de bots (T6.5)
+    location ~* ^/(\.env|wp-login\.php|xmlrpc\.php) {
+        limit_req zone=antiescaneo burst=1 nodelay;
+        limit_req_status 429;
+        return 404;
+    }
+
+    # Alias y redirección (T2.9)
+    location /docs/ {
+        alias /srv/documentacion/;
+        autoindex off;
+    }
+
+    location = /viejo {
+        return 301 /nuevo.html;
+    }
+
+    # Ejercicio de selección de location (T2.7) bajo /loc-test/
+    location /loc-test/ { return 200 "A\n"; }
+    location /loc-test/docs/ { return 200 "B\n"; }
+    location ^~ /loc-test/static/ { return 200 "C\n"; }
+    location ~* ^/loc-test/.*\.(png|css)$ { return 200 "D\n"; }
+    location ~ ^/loc-test/docs/.*\.pdf$ { return 200 "E\n"; }
+    location = /loc-test/docs/ { return 200 "F\n"; }
+
+    # Zona /admin/ protegida con Basic + IP (T3.3)
+    location /admin/ {
+        satisfy all;
+        allow 127.0.0.1;
+        allow ::1;
+        allow 192.168.10.0/24;
+        deny all;
+        auth_basic "Admin";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+        alias /var/www/admin/;
+        index index.html;
+    }
+
+    # Informe GoAccess protegido con Basic (T6.3)
+    location /stats/ {
+        alias /var/www/stats/;
+        index index.html;
+        auth_basic "Estadisticas GoAccess";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+    }
+
+    # Proxy inverso directo a Apache /legado/ (T5.1)
+    location /legado/ {
+        proxy_pass http://127.0.0.1:8080/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Monitorización stub_status restringida a localhost/LAN (T5.5)
+    location = /stub_status {
+        stub_status;
+        allow 127.0.0.1;
+        allow ::1;
+        allow 192.168.10.0/24;
+        deny all;
+    }
+
+    # Tráfico principal balanceado entre redes/backends (round-robin + failover)
+    location / {
+        proxy_pass http://balanceo_redes;
+        proxy_next_upstream error timeout http_502 http_503 http_504;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

@@ -1,0 +1,1 @@
+*/15 * * * * root [ -s /var/log/nginx/access_tiempos.log ] && goaccess /var/log/nginx/access_tiempos.log --log-format=COMBINED -o /var/www/stats/index.html 2>/dev/null || true

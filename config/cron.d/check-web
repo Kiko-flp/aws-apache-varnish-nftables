@@ -1,0 +1,1 @@
+*/5 * * * * root /usr/local/sbin/check_web.sh >> /var/log/check_web.log 2>&1
