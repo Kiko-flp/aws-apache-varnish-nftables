@@ -95,3 +95,5 @@ TLS 1.1: error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available
 TLS 1.3: New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384 | Verify return code: 0 (ok)
 Nginx /admin/ sin auth: 401 | con ana: 200
 ```
+
+![Puertos y balanceo Nginx](../img/term_01_puertos_y_balanceo.png)

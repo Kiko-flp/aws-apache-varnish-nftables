@@ -77,6 +77,8 @@ Apache web1 /grupo con luis:      401
 Apache web1 /proyectos (.htaccess):200
 ```
 
+![Autenticación, TLS 1.3 y monitorización](../img/term_02_auth_tls_mon.png)
+
 ## 2.2 Instalar y configurar Varnish en `127.0.0.1:6081`
 
 1. **Instalar Varnish:**

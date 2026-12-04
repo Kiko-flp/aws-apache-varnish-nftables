@@ -49,3 +49,9 @@ Apache2 (127.0.0.1:8080 - mod_remoteip + ServerTokens Prod)
 - **Sistema:** Debian 13 (Trixie) / Ubuntu LTS con privilegios `sudo`.
 - **Paquetes:** `apache2`, `nginx`, `varnish`, `nftables`, `certbot`, `python3-certbot-nginx`, `apache2-utils`, `fail2ban`, `goaccess`, `testssl.sh`, `gnuplot`, `curl`.
 - **Puertos:** `80` y `443` libres para Nginx; `6081` para Varnish; `8080`, `8082` y `8083` para Apache.
+
+### Capturas del entorno desplegado
+
+![Backend 1 Apache + Varnish](../img/web_01_backend_apache.jpg)
+
+![Backend 2 Réplica Nginx](../img/web_02_backend_nginx.jpg)

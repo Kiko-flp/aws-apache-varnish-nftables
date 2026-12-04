@@ -105,3 +105,5 @@ Comprobación del estado de la jaula:
 ```bash
 sudo fail2ban-client status nginx-excess-web
 ```
+
+![Fail2ban y check_web.sh](../img/term_03_fail2ban_checkweb.png)
