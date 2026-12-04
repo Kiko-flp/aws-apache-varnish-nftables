@@ -46,3 +46,14 @@ aws/
 ### Gráfica de rendimiento
 
 ![Gráfica de rendimiento con Gnuplot](img/grafica_ab.png)
+
+### Capturas de funcionamiento y verificación
+
+#### Balanceo de carga en navegador (`https://kikomola.ddns.net/`)
+![Backend 1 Apache + Varnish](img/web_01_backend_apache.jpg)
+![Backend 2 Réplica Nginx](img/web_02_backend_nginx.jpg)
+
+#### Pruebas en terminal SSH
+![Puertos y balanceo Nginx](img/term_01_puertos_y_balanceo.png)
+![Autenticación, TLS 1.3 y monitorización](img/term_02_auth_tls_mon.png)
+![Fail2ban y check_web.sh](img/term_03_fail2ban_checkweb.png)
