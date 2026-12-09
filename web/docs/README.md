@@ -43,6 +43,7 @@ aws/
 6. [Automatización y restauración (scripts)](puntos/06_automatizacion.md)
 7. [Guía de pruebas y comprobación del funcionamiento](puntos/07_funcionamiento.md)
 8. [Anatomía de HTTP (T1)](puntos/08_anatomia_http.md)
+9. [Suricata IDS y alertas por Telegram](puntos/09_suricata_telegram.md)
 
 ### Gráfica de rendimiento
 
