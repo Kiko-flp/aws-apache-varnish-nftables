@@ -43,6 +43,17 @@ server {
         return 301 /nuevo.html;
     }
 
+    # Demostración rewrite last vs break en Nginx (T2.9)
+    location /rw-destino/ {
+        return 200 "Destino alcanzado tras last\n";
+    }
+    location /rw-last/ {
+        rewrite ^/rw-last/(.*)$ /rw-destino/$1 last;
+    }
+    location /rw-break/ {
+        rewrite ^/rw-break/(.*)$ /rw-destino/$1 break;
+    }
+
     # Ejercicio de selección de location (T2.7) bajo /loc-test/
     location /loc-test/ { return 200 "A\n"; }
     location /loc-test/docs/ { return 200 "B\n"; }

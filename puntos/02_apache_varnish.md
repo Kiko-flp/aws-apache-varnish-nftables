@@ -79,6 +79,24 @@ Apache web1 /proyectos (.htaccess):200
 
 ![Autenticación, TLS 1.3 y monitorización](../img/term_02_auth_tls_mon.png)
 
+## 2.4 Detalles técnicos verificados (T2 y T3)
+
+- **Validación previa al `reload`:** ejecutar `apache2ctl -t` y `nginx -t` antes de recargar evita aplicar configuraciones con errores de sintaxis que impedirían arrancar nuevos *workers* o dejarían el servicio caído.
+- **Nginx `rewrite ... last` vs `rewrite ... break`:**
+  - `last` detiene el bloque actual y **vuelve a evaluar** los bloques `location` con la nueva URI (`/rw-last/prueba` → `/rw-destino/prueba` → **`200`**).
+  - `break` detiene las reescrituras y **no reevalúa** otros `location`, buscando el destino en el bloque actual (`/rw-break/prueba` → **`404`**).
+- **Herencia de `add_header` en Nginx:** si se añade una directiva `add_header` dentro de un `location`, **anula todos los `add_header` heredados del bloque `server`**. Por eso las cabeceras de seguridad globales deben mantenerse en `server` (o repetirse si un `location` define las suyas propias).
+- **Digest y *realm* distinto:** si `AuthName` no coincide con el *realm* usado al crear `.htdigest` (`ZonaDigest`), el hash MD5 calculado por el navegador no coincide con el almacenado y Apache rechaza el acceso con `401`.
+- **`.htaccess` y rendimiento:** con `AllowOverride None` Apache ignora `.htaccess` (no pide contraseña en `/proyectos/`); con `AllowOverride AuthConfig` sí lo aplica, pero obliga a buscar y leer `.htaccess` en cada directorio de la ruta en cada petición.
+- **Seguridad de Basic Auth sobre HTTP:** las credenciales viajan codificadas en Base64 (`echo "<token>" | base64 -d`), no cifradas, por lo que pueden leerse en claro si no se protege con HTTPS (como se hace en Nginx `:443`).
+
+| Modo Nginx (`/admin/`) | Origen permitido (`127.0.0.1`) | Credenciales válidas (`kiko`/`ana`) | Resultado |
+| --- | --- | --- | --- |
+| `satisfy all` | Sí | No | `401 Unauthorized` |
+| `satisfy all` | Sí | Sí | `200 OK` |
+| `satisfy all` | No (Internet) | Sí | `403 Forbidden` |
+| `satisfy any` | Sí | No | `200 OK` |
+
 ## 2.2 Instalar y configurar Varnish en `127.0.0.1:6081`
 
 1. **Instalar Varnish:**

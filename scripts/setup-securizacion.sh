@@ -45,10 +45,11 @@ apt-get install -y -qq varnish nginx certbot python3-certbot-nginx apache2-utils
 # ==============================================================================
 echo "=== [3/7] Configurando Apache2 (puertos, módulos, vhosts, auth, logs) ==="
 
-# Puertos: 127.0.0.1:8080 (Red 1) y 127.0.0.1:8082 (panel interno); 127.0.0.1:8083 lo usa Nginx réplica
+# Puertos: 127.0.0.1:8080 (Red 1), 127.0.0.1:8082 (panel interno), 127.0.0.1:8443 (HTTPS SNI KIKO CA); 127.0.0.1:8083 lo usa Nginx réplica
 cat <<'EOF' > /etc/apache2/ports.conf
 Listen 127.0.0.1:8080
 Listen 127.0.0.1:8082
+Listen 127.0.0.1:8443
 
 <IfModule ssl_module>
 # Listen 443
@@ -64,8 +65,8 @@ for ssl_site in /etc/apache2/sites-enabled/*ssl*.conf; do
     [[ -e "$ssl_site" ]] && a2dissite -q "$(basename "$ssl_site")" || true
 done
 
-# Módulos requeridos (T2, T3, T5, T6)
-a2enmod -q remoteip headers setenvif rewrite userdir status auth_digest authz_groupfile
+# Módulos requeridos (T2, T3, T4, T5, T6)
+a2enmod -q remoteip headers setenvif rewrite userdir status auth_digest authz_groupfile ssl
 a2dismod -q -f autoindex 2>/dev/null || true
 
 # Recuperar IP real del cliente desde Nginx/Varnish
@@ -284,7 +285,70 @@ EOF
 
 a2dissite -q nodo2-8083.conf 2>/dev/null || true
 rm -f /etc/apache2/sites-available/nodo2-8083.conf
-a2ensite -q 000-default.conf web1.conf web2.conf interno-8082.conf
+
+# ==============================================================================
+# 1B. CA PROPIA "KIKO CA" Y CERTIFICADOS SAN (397 DÍAS) + SNI EN APACHE (:8443)
+# ==============================================================================
+echo "=== [3B/7] Configurando CA propia 'KIKO CA' y certificados locales ==="
+CA_DIR="/etc/ssl/kiko-ca"
+mkdir -p "$CA_DIR"/{certs,csr,private}
+
+if [[ ! -f "${CA_DIR}/private/kiko-ca.key" ]]; then
+    openssl genrsa -out "${CA_DIR}/private/kiko-ca.key" 4096 2>/dev/null
+    chmod 600 "${CA_DIR}/private/kiko-ca.key"
+    openssl req -x509 -new -nodes -key "${CA_DIR}/private/kiko-ca.key" -sha256 -days 3650 \
+        -subj "/C=ES/ST=Madrid/O=ASIR/CN=KIKO CA" \
+        -out "${CA_DIR}/kiko-ca.crt"
+fi
+
+cp "${CA_DIR}/kiko-ca.crt" /usr/local/share/ca-certificates/kiko-ca.crt
+update-ca-certificates >/dev/null 2>&1 || true
+
+for host in web1.asir.lan web2.asir.lan intranet.asir.lan www.asir.lan; do
+    if [[ ! -f "${CA_DIR}/certs/${host}.crt" ]]; then
+        openssl genrsa -out "${CA_DIR}/private/${host}.key" 2048 2>/dev/null
+        chmod 600 "${CA_DIR}/private/${host}.key"
+        openssl req -new -key "${CA_DIR}/private/${host}.key" \
+            -subj "/C=ES/ST=Madrid/O=ASIR/CN=${host}" \
+            -out "${CA_DIR}/csr/${host}.csr"
+        cat > "${CA_DIR}/csr/${host}.ext" <<EXTEOF
+authorityKeyIdentifier=keyid,issuer
+basicConstraints=CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:${host},IP:127.0.0.1
+EXTEOF
+        openssl x509 -req -in "${CA_DIR}/csr/${host}.csr" \
+            -CA "${CA_DIR}/kiko-ca.crt" -CAkey "${CA_DIR}/private/kiko-ca.key" -CAcreateserial \
+            -out "${CA_DIR}/certs/${host}.crt" -days 397 -sha256 -extfile "${CA_DIR}/csr/${host}.ext" 2>/dev/null
+    fi
+done
+
+cat <<'EOF' > /etc/apache2/sites-available/web1-ssl.conf
+<VirtualHost 127.0.0.1:8443>
+    ServerName web1.asir.lan
+    DocumentRoot /var/www/web1
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/kiko-ca/certs/web1.asir.lan.crt
+    SSLCertificateKeyFile /etc/ssl/kiko-ca/private/web1.asir.lan.key
+    SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</VirtualHost>
+EOF
+
+cat <<'EOF' > /etc/apache2/sites-available/web2-ssl.conf
+<VirtualHost 127.0.0.1:8443>
+    ServerName web2.asir.lan
+    DocumentRoot /var/www/web2
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/kiko-ca/certs/web2.asir.lan.crt
+    SSLCertificateKeyFile /etc/ssl/kiko-ca/private/web2.asir.lan.key
+    SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</VirtualHost>
+EOF
+
+a2ensite -q 000-default.conf web1.conf web2.conf interno-8082.conf web1-ssl.conf web2-ssl.conf
 
 apache2ctl configtest
 systemctl restart apache2
@@ -394,6 +458,30 @@ server {
 EOF
 ln -sf /etc/nginx/sites-available/01-backend-nginx-8083 /etc/nginx/sites-enabled/01-backend-nginx-8083
 
+# VirtualHost intranet.asir.lan en Nginx (:8444) con certificado firmado por KIKO CA (T4)
+cat <<'EOF' > /etc/nginx/sites-available/02-intranet-kiko-ca
+server {
+    listen 127.0.0.1:8444 ssl;
+    http2 on;
+    server_name intranet.asir.lan;
+    server_tokens off;
+
+    ssl_certificate /etc/ssl/kiko-ca/certs/intranet.asir.lan.crt;
+    ssl_certificate_key /etc/ssl/kiko-ca/private/intranet.asir.lan.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+
+    location / {
+        return 200 "Intranet ASIR con KIKO CA\n";
+    }
+}
+EOF
+ln -sf /etc/nginx/sites-available/02-intranet-kiko-ca /etc/nginx/sites-enabled/02-intranet-kiko-ca
+
 CERT_PATH="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
 KEY_PATH="/etc/letsencrypt/live/${DOMAIN}/privkey.pem"
 
@@ -446,6 +534,17 @@ $(echo -e "$SSL_OPTS")
 
     location = /viejo {
         return 301 /nuevo.html;
+    }
+
+    # Demostración rewrite last vs break en Nginx (T2.9)
+    location /rw-destino/ {
+        return 200 "Destino alcanzado tras last\n";
+    }
+    location /rw-last/ {
+        rewrite ^/rw-last/(.*)$ /rw-destino/\$1 last;
+    }
+    location /rw-break/ {
+        rewrite ^/rw-break/(.*)$ /rw-destino/\$1 break;
     }
 
     # Ejercicio de selección de location (T2.7) bajo /loc-test/

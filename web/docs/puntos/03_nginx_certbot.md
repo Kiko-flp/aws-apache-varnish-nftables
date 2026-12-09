@@ -97,3 +97,21 @@ Nginx /admin/ sin auth: 401 | con ana: 200
 ```
 
 ![Puertos y balanceo Nginx](../img/term_01_puertos_y_balanceo.png)
+
+## 3.5 CA propia «KIKO CA» y certificados locales con SAN (T4)
+
+Además del certificado público de **Certbot** para `kikomola.ddns.net`, se ha desplegado una Autoridad Certificadora propia llamada **«KIKO CA»** en `/etc/ssl/kiko-ca/` para los dominios internos (`web1.asir.lan`, `web2.asir.lan`, `intranet.asir.lan` y `www.asir.lan`):
+
+- **CA raíz (`KIKO CA`):** clave RSA 4096 protegida con `chmod 600` y validez de 10 años, instalada en el almacén de confianza del sistema (`/usr/local/share/ca-certificates/kiko-ca.crt`).
+- **Certificados de servidor:** generados mediante CSR, con extensión **SAN** (`DNS:<host>,IP:127.0.0.1`), `extendedKeyUsage = serverAuth` y validez de **397 días**.
+- **SNI en Apache (`127.0.0.1:8443`) y Nginx (`127.0.0.1:8444`):**
+  ```text
+  subject=C=ES, ST=Madrid, O=ASIR, CN=web2.asir.lan
+  issuer=C=ES, ST=Madrid, O=ASIR, CN=KIKO CA
+  X509v3 Subject Alternative Name:
+      DNS:web2.asir.lan, IP Address:127.0.0.1
+  /etc/ssl/kiko-ca/certs/web2.asir.lan.crt: OK
+  SNI web2.asir.lan (:8443) -> subject=C=ES, ST=Madrid, O=ASIR, CN=web2.asir.lan
+  Nginx intranet.asir.lan (:8444) -> Intranet ASIR con KIKO CA
+  ```
+- **Justificación TLS (CCN-CERT BP/07 y Mozilla *Intermediate*):** solo se permiten `TLSv1.2` y `TLSv1.3` (descartando TLS 1.0/1.1 vulnerables), se desactivan `ssl_session_tickets` para preservar *Forward Secrecy*, y se añade `HSTS` (`max-age=31536000; includeSubDomains`) para evitar ataques *SSL-stripping*.
