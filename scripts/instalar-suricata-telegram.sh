@@ -26,7 +26,7 @@ fi
 if [[ -z "$TELEGRAM_CHAT_ID" ]]; then
     echo "[INFO] Buscando CHAT_ID en las últimas actualizaciones del bot..."
     TELEGRAM_CHAT_ID=$(curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates" \
-        | grep -oE '"chat":\{"id":-?[0-9]+' | head -n 1 | grep -oE '-?[0-9]+$' || true)
+        | grep -oE '"chat":\{"id":-?[0-9]+' | head -n 1 | grep -oE -- '-?[0-9]+$' || true)
     if [[ -z "$TELEGRAM_CHAT_ID" ]]; then
         echo "[AVISO] Envía un mensaje cualquiera (/start) a tu bot en Telegram y pulsa Enter."
         read -rp "Pulsa Enter cuando lo hayas enviado (o escribe tu CHAT_ID): " INPUT_ID
@@ -34,7 +34,7 @@ if [[ -z "$TELEGRAM_CHAT_ID" ]]; then
             TELEGRAM_CHAT_ID="$INPUT_ID"
         else
             TELEGRAM_CHAT_ID=$(curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates" \
-                | grep -oE '"chat":\{"id":-?[0-9]+' | head -n 1 | grep -oE '-?[0-9]+$' || true)
+                | grep -oE '"chat":\{"id":-?[0-9]+' | head -n 1 | grep -oE -- '-?[0-9]+$' || true)
         fi
     fi
 fi
@@ -79,8 +79,14 @@ suricata -T -c /etc/suricata/suricata.yaml >/dev/null
 systemctl enable --now suricata
 systemctl restart suricata
 
-echo "=== [3/4] Configurando servicio de alertas a Telegram ==="
-install -m 755 "${SCRIPT_DIR}/suricata-telegram.sh" /usr/local/sbin/suricata-telegram.sh
+echo "=== [3/4] Configurando servicio de alertas y menú interactivo en Telegram ==="
+if [[ -f "${SCRIPT_DIR}/suricata-telegram-bot.py" ]]; then
+    install -m 755 "${SCRIPT_DIR}/suricata-telegram-bot.py" /usr/local/sbin/suricata-telegram-bot.py
+    EXEC_CMD="/usr/bin/python3 /usr/local/sbin/suricata-telegram-bot.py"
+else
+    install -m 755 "${SCRIPT_DIR}/suricata-telegram.sh" /usr/local/sbin/suricata-telegram.sh
+    EXEC_CMD="/usr/local/sbin/suricata-telegram.sh"
+fi
 
 cat <<EOF > /etc/suricata/telegram.env
 TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN}"
@@ -88,15 +94,15 @@ TELEGRAM_CHAT_ID="${TELEGRAM_CHAT_ID}"
 EOF
 chmod 600 /etc/suricata/telegram.env
 
-cat <<'EOF' > /etc/systemd/system/suricata-telegram.service
+cat <<EOF > /etc/systemd/system/suricata-telegram.service
 [Unit]
-Description=Envio de alertas de Suricata IDS a Telegram
+Description=Bot interactivo y alertas de Suricata IDS en Telegram
 After=network-online.target suricata.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/sbin/suricata-telegram.sh
+ExecStart=${EXEC_CMD}
 Restart=always
 RestartSec=5
 
@@ -111,6 +117,6 @@ systemctl restart suricata-telegram
 echo "=== [4/4] Enviando mensaje de prueba al bot de Telegram ==="
 curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
     --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-    --data-urlencode "✅ Suricata IDS + Telegram activo en $(hostname) (interfaz: ${IFACE}, red: ${SUBNET})." >/dev/null
+    --data-urlencode "text=Suricata IDS + Telegram activo en $(hostname) (interfaz: ${IFACE}, red: ${SUBNET}). Usa /menu para abrir el panel." >/dev/null || true
 
 echo "[OK] Suricata + Telegram instalados y funcionando en ${IFACE} (${SUBNET})."

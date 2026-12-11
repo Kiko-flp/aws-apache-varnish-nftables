@@ -1,0 +1,38 @@
+name: CI - Validación del repositorio AWS
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Verificar estructura del repositorio
+        run: |
+          for f in README.md scripts/setup-securizacion.sh scripts/03_seguridad.sh scripts/01_apache_varnish.sh scripts/02_ca_y_tls.sh scripts/04_monitorizacion.sh config/suricata/local.rules; do
+            test -f "$f" || { echo "Falta $f"; exit 1; }
+          done
+
+      - name: Comprobar sintaxis Bash (bash -n)
+        run: |
+          for s in scripts/*.sh; do
+            echo "Comprobando $s..."
+            bash -n "$s"
+          done
+
+      - name: Verificar que no hay claves privadas ni tokens expuestos
+        run: |
+          if find . -maxdepth 3 -name "*.pem" | grep -q .; then
+            echo "ERROR: Se encontró un archivo .pem en el repositorio"
+            exit 1
+          fi
+          if grep -rnE '[0-9]{8,10}:AA[A-Za-z0-9_-]{30,}' scripts/ config/ web/ puntos/ README.md; then
+            echo "ERROR: Posible token de bot de Telegram expuesto"
+            exit 1
+          fi

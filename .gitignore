@@ -2,3 +2,4 @@
 *.p
 *.log
 *.pem
+__pycache__/

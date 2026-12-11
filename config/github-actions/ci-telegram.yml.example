@@ -1,0 +1,40 @@
+# Ejemplo de GitHub Actions CI + Notificación opcional a Telegram
+# Para activarlo en un repo, colócalo en .github/workflows/ci.yml
+name: CI - Validación y Notificación
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar shellcheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+
+      - name: Comprobar sintaxis Bash y shellcheck
+        run: |
+          for s in scripts/*.sh; do
+            bash -n "$s"
+          done
+          shellcheck -S warning scripts/*.sh || true
+
+      - name: Comprobar Python del bot
+        run: python3 -m py_compile scripts/suricata-telegram-bot.py
+
+      # Opcional: define TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID en Settings -> Secrets -> Actions
+      - name: Notificar resultado en Telegram (si hay secretos)
+        if: always() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=CI (${{ github.repository }} @ ${{ github.ref_name }}): ${{ job.status }}"

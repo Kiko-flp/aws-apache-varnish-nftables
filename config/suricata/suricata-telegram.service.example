@@ -1,0 +1,15 @@
+# Copiar a /etc/systemd/system/suricata-telegram.service
+# Activar con: sudo systemctl daemon-reload && sudo systemctl enable --now suricata-telegram
+[Unit]
+Description=Bot interactivo y alertas de Suricata IDS en Telegram
+After=network-online.target suricata.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/sbin/suricata-telegram-bot.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
