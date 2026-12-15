@@ -59,3 +59,35 @@ aws/
 ![Puertos y balanceo Nginx](img/term_01_puertos_y_balanceo.png)
 ![Autenticación, TLS 1.3 y monitorización](img/term_02_auth_tls_mon.png)
 ![Fail2ban y check_web.sh](img/term_03_fail2ban_checkweb.png)
+
+### Esquema de infraestructura y servicios
+
+**Leyenda:** 🟣 Importante · 🔵 Aislamiento local/interno · 🟠 Aislamiento público/DMZ
+
+```text
+Securización Apache en AWS (EC2)
+└── 🟣 Perímetro TLS y Seguridad (Nginx + nftables + Fail2ban + Suricata)
+    ├── 🟠 Nginx (:80/:443) + Certbot (TLS 1.3)        -> Proxy inverso y balanceo round-robin
+    ├── nftables (GeoIP + anti-DDoS) + Fail2ban        -> Bloqueo por país y exceso de peticiones
+    ├── Suricata IDS + Telegram                        -> Detección ligera y alertas en tiempo real
+    │
+    ├── 🔵 Backend 1: Varnish (:6081) -> Apache (:8080/:8082/:8443)
+    │   └── KIKO CA + Basic/Digest/IP/.htaccess        -> Caché HTTP y autenticación por zonas
+    └── 🔵 Backend 2: Nginx réplica (:8083)            -> Segundo nodo del balanceo de carga
+```
+
+### Uso rápido
+
+```bash
+# 1. Clonar el repositorio
+git clone https://github.com/Kiko-flp/aws-apache-varnish-nftables.git
+cd aws-apache-varnish-nftables
+
+# 2. Desplegar y verificar el entorno
+sudo ./scripts/setup-securizacion.sh
+sudo ./scripts/verificar-todo.sh
+```
+
+### Licencia
+
+Este proyecto se distribuye bajo la licencia **GNU General Public License v3.0 (GPL-3.0)**. Consulta el archivo [LICENSE](LICENSE) para más detalles.
