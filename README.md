@@ -13,24 +13,20 @@ Antes de ejecutar los scripts de despliegue, la máquina debe cumplir:
 - **Paquetes requeridos** (instalados automáticamente por `setup-securizacion.sh`): `apache2`, `nginx`, `varnish`, `nftables`, `certbot`, `python3-certbot-nginx`, `apache2-utils`, `fail2ban`, `goaccess`, `testssl.sh`, `gnuplot`, `curl`.
 - **Puertos internos:** `80/443` (Nginx), `6081` (Varnish), `8080`, `8082` (Apache) y `8083` (Nginx réplica).
 
-### Estructura del repositorio
+### Esquema de infraestructura y servicios
+
+**Leyenda:** 🟣 Importante · 🔵 Aislamiento local/interno · 🟠 Aislamiento público/DMZ
 
 ```text
-aws/
-├── README.md                  # Índice general y prerrequisitos
-├── config/                    # Ficheros reales de configuración del servidor
-│   ├── apache2/               # ports.conf, conf-available/, sites-available/
-│   ├── nginx/                 # conf.d/ (balanceo y tiempos), sites-available/
-│   ├── varnish/               # default.vcl, systemd-override.conf
-│   ├── fail2ban/              # filter.d/, action.d/, jail.d/ (ban 2m / 10 accesos)
-│   └── cron.d/                # check-web, goaccess-stats
-├── puntos/                    # Documentación por apartados (01 a 07)
-├── img/                       # Gráficas de rendimiento (grafica_ab.png)
-├── scripts/                   # setup-securizacion.sh, verificar-todo.sh, check_web.sh, restaurar-copias.sh
-└── web/                       # Contenido web desplegado en el servidor
-    ├── apache/                # index.html (Backend 1: Apache + Varnish)
-    ├── nginx-replica/         # index.html (Backend 2: Nginx :8083)
-    └── docs/                  # Portal web /docs/ (HTML + copias .md para el visor)
+Securización Apache en AWS (EC2)
+└── 🟣 Perímetro TLS y Seguridad (Nginx + nftables + Fail2ban + Suricata)
+    ├── 🟠 Nginx (:80/:443) + Certbot (TLS 1.3)        -> Proxy inverso y balanceo round-robin
+    ├── nftables (GeoIP + anti-DDoS) + Fail2ban        -> Bloqueo por país y exceso de peticiones
+    ├── Suricata IDS + Telegram                        -> Detección ligera y alertas en tiempo real
+    │
+    ├── 🔵 Backend 1: Varnish (:6081) -> Apache (:8080/:8082/:8443)
+    │   └── KIKO CA + Basic/Digest/IP/.htaccess        -> Caché HTTP y autenticación por zonas
+    └── 🔵 Backend 2: Nginx réplica (:8083)            -> Segundo nodo del balanceo de carga
 ```
 
 ### Índice de contenido
@@ -59,22 +55,6 @@ aws/
 ![Puertos y balanceo Nginx](img/term_01_puertos_y_balanceo.png)
 ![Autenticación, TLS 1.3 y monitorización](img/term_02_auth_tls_mon.png)
 ![Fail2ban y check_web.sh](img/term_03_fail2ban_checkweb.png)
-
-### Esquema de infraestructura y servicios
-
-**Leyenda:** 🟣 Importante · 🔵 Aislamiento local/interno · 🟠 Aislamiento público/DMZ
-
-```text
-Securización Apache en AWS (EC2)
-└── 🟣 Perímetro TLS y Seguridad (Nginx + nftables + Fail2ban + Suricata)
-    ├── 🟠 Nginx (:80/:443) + Certbot (TLS 1.3)        -> Proxy inverso y balanceo round-robin
-    ├── nftables (GeoIP + anti-DDoS) + Fail2ban        -> Bloqueo por país y exceso de peticiones
-    ├── Suricata IDS + Telegram                        -> Detección ligera y alertas en tiempo real
-    │
-    ├── 🔵 Backend 1: Varnish (:6081) -> Apache (:8080/:8082/:8443)
-    │   └── KIKO CA + Basic/Digest/IP/.htaccess        -> Caché HTTP y autenticación por zonas
-    └── 🔵 Backend 2: Nginx réplica (:8083)            -> Segundo nodo del balanceo de carga
-```
 
 ### Uso rápido
 
