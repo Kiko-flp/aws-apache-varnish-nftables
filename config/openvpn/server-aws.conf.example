@@ -1,0 +1,37 @@
+# Plantilla comentada de servidor OpenVPN en Debian 13 (AWS EC2)
+# Destino habitual: /etc/openvpn/server/server.conf
+
+# 1. Configuración básica
+port 1194
+proto udp
+dev tun
+topology subnet
+server 10.8.0.0 255.255.255.0
+ifconfig-pool-persist ipp.txt
+
+# 2. PKI privada (clientes) + Certificado Let's Encrypt (servidor)
+ca ca.crt
+cert server-le.crt
+key server-le.key
+dh dh.pem
+# crl-verify crl.pem            # Descomentar tras generar CRL con Easy-RSA
+
+# Protección contra escaneo y DoS en handshake (usar uno de los dos)
+tls-auth ta.key 0
+# tls-crypt tc.key              # Alternativa moderna recomendada (OpenVPN 2.4+)
+
+# 3. Opciones enviadas a los clientes
+push "redirect-gateway def1 bypass-dhcp"
+push "dhcp-option DNS 8.8.8.8"
+
+# 4. Seguridad y estabilidad
+data-ciphers AES-256-GCM:AES-128-GCM:AES-256-CBC
+auth SHA256
+keepalive 10 120
+user nobody
+group nogroup
+persist-key
+persist-tun
+status /var/log/openvpn/openvpn-status.log
+verb 3
+explicit-exit-notify 1

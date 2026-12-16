@@ -9,6 +9,7 @@ Antes de ejecutar los scripts de despliegue, la máquina debe cumplir:
 - **Instancia AWS EC2 y Security Group:**
   - `22/TCP` (SSH) restringido a **My IP**.
   - `80/TCP` (HTTP) y `443/TCP` (HTTPS) abiertos a `0.0.0.0/0`.
+  - `1194/UDP` (OpenVPN, opcional) abierto a `0.0.0.0/0`.
 - **DNS dinámico:** dominio `kikomola.ddns.net` apuntando a la IP pública actual de la instancia EC2.
 - **Paquetes requeridos** (instalados automáticamente por `setup-securizacion.sh`): `apache2`, `nginx`, `varnish`, `nftables`, `certbot`, `python3-certbot-nginx`, `apache2-utils`, `fail2ban`, `goaccess`, `testssl.sh`, `gnuplot`, `curl`.
 - **Puertos internos:** `80/443` (Nginx), `6081` (Varnish), `8080`, `8082` (Apache) y `8083` (Nginx réplica).
@@ -23,6 +24,7 @@ Securización Apache en AWS (EC2)
     ├── 🟠 Nginx (:80/:443) + Certbot (TLS 1.3)        -> Proxy inverso y balanceo round-robin
     ├── nftables (GeoIP + anti-DDoS) + Fail2ban        -> Bloqueo por país y exceso de peticiones
     ├── Suricata IDS + Telegram                        -> Detección ligera y alertas en tiempo real
+    ├── 🟢 OpenVPN (:1194/UDP) + Easy-RSA (tun0)         -> Acceso VPN remoto cifrado (NAT en ens5)
     │
     ├── 🔵 Backend 1: Varnish (:6081) -> Apache (:8080/:8082/:8443)
     │   └── KIKO CA + Basic/Digest/IP/.htaccess        -> Caché HTTP y autenticación por zonas
@@ -40,6 +42,7 @@ Securización Apache en AWS (EC2)
 7. [Guía de pruebas y comprobación del funcionamiento](puntos/07_funcionamiento.md)
 8. [Anatomía de HTTP (T1)](puntos/08_anatomia_http.md)
 9. [Suricata IDS y alertas por Telegram](puntos/09_suricata_telegram.md)
+10. [Despliegue de servidor OpenVPN en AWS](puntos/10_openvpn_aws.md)
 
 ### Gráfica de rendimiento
 
@@ -55,6 +58,7 @@ Securización Apache en AWS (EC2)
 ![Puertos y balanceo Nginx](img/term_01_puertos_y_balanceo.png)
 ![Autenticación, TLS 1.3 y monitorización](img/term_02_auth_tls_mon.png)
 ![Fail2ban y check_web.sh](img/term_03_fail2ban_checkweb.png)
+![Verificación OpenVPN en AWS](img/term_04_openvpn_aws.png)
 
 ### Uso rápido
 
