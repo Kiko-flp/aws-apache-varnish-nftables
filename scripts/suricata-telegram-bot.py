@@ -132,6 +132,7 @@ def tail_suricata_loop() -> None:
 
 def register_commands() -> None:
     cmds = [
+        {"command": "start", "description": "Iniciar bot y mostrar menú"},
         {"command": "menu", "description": "Mostrar menú de botones"},
         {"command": "servicios", "description": "Ver estado de servicios"},
         {"command": "puertos", "description": "Ver puertos escuchando"},
