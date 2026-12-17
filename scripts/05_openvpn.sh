@@ -32,23 +32,15 @@ if [[ ! -d "${EASY_RSA_DIR}/pki" ]]; then
     cd "$EASY_RSA_DIR"
     EASYRSA_BATCH=1 ./easyrsa init-pki
     EASYRSA_BATCH=1 EASYRSA_REQ_CN="OpenVPN-ASIR-CA" ./easyrsa build-ca nopass
+    EASYRSA_BATCH=1 ./easyrsa build-server-full server nopass
     ./easyrsa gen-dh
-    cp pki/ca.crt pki/dh.pem /etc/openvpn/server/
+    cp pki/ca.crt pki/dh.pem pki/issued/server.crt pki/private/server.key /etc/openvpn/server/
+    chmod 600 /etc/openvpn/server/server.key
 fi
 
 if [[ ! -f /etc/openvpn/server/ta.key ]]; then
     openvpn --genkey secret /etc/openvpn/server/ta.key
     chmod 600 /etc/openvpn/server/ta.key
-fi
-
-# --- 2. Enlazar certificado Let's Encrypt del servidor ---
-LE_PATH="/etc/letsencrypt/live/${DOMAIN}"
-if [[ -f "${LE_PATH}/fullchain.pem" && -f "${LE_PATH}/privkey.pem" ]]; then
-    ln -sf "${LE_PATH}/privkey.pem" /etc/openvpn/server/server-le.key
-    ln -sf "${LE_PATH}/fullchain.pem" /etc/openvpn/server/server-le.crt
-else
-    echo "[ERROR] No se encontró el certificado Let's Encrypt en ${LE_PATH}." >&2
-    exit 1
 fi
 
 # --- 3. Configuración de /etc/openvpn/server/server.conf ---

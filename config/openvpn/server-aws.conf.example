@@ -9,10 +9,10 @@ topology subnet
 server 10.8.0.0 255.255.255.0
 ifconfig-pool-persist ipp.txt
 
-# 2. PKI privada (clientes) + Certificado Let's Encrypt (servidor)
+# 2. PKI privada (Easy-RSA CA + servidor + clientes)
 ca ca.crt
-cert server-le.crt
-key server-le.key
+cert server.crt
+key server.key
 dh dh.pem
 # crl-verify crl.pem            # Descomentar tras generar CRL con Easy-RSA
 
